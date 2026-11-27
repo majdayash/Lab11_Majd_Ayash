@@ -6,6 +6,7 @@ $out   = "$PSScriptRoot\..\out"; New-Item -ItemType Directory -Force "$out\scree
 $out   = (Resolve-Path $out).Path
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 $wsh = New-Object -ComObject WScript.Shell
+(New-Object -ComObject Shell.Application).MinimizeAll()
 
 function Shot($name) {
     $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
@@ -47,43 +48,53 @@ $p = Visible 'notepad.exe' "`"$work\Product.wxs`""
 Start-Sleep 3; Shot '2_wix_project_Product_wxs'
 Stop-Process -Id $p.Id -Force
 
-# ---------- 3. MSI metadata (Property table + summary info + features/components) ----------
+# ---------- 3. MSI metadata (3a: Property table + summary info, 3b: features/components/dirs/files) ----------
 @'
+param([string]$Part)
 $ErrorActionPreference = 'Continue'
 $host.UI.RawUI.WindowTitle = 'MSI metadata - helloworld_majd_ayash.msi'
 $msi = (Resolve-Path .\helloworld_majd_ayash.msi).Path
 $i = New-Object -ComObject WindowsInstaller.Installer
+function Inv($o, $m, $kind, $a) { $o.GetType().InvokeMember($m, $kind, $null, $o, $a) }
 function Q($sql) {
-  $db = $i.GetType().InvokeMember('OpenDatabase','InvokeMethod',$null,$i,@($msi,0))
-  $v = $db.GetType().InvokeMember('OpenView','InvokeMethod',$null,$db,@($sql))
-  $v.GetType().InvokeMember('Execute','InvokeMethod',$null,$v,$null)
-  $rows = @()
-  while ($r = $v.GetType().InvokeMember('Fetch','InvokeMethod',$null,$v,$null)) {
-    $n = $r.GetType().InvokeMember('FieldCount','GetProperty',$null,$r,$null)
-    $rows += ,(1..$n | ForEach-Object { $r.GetType().InvokeMember('StringData','GetProperty',$null,$r,$_) })
+  $db = Inv $i 'OpenDatabase' 'InvokeMethod' @($msi, 0)
+  $v  = Inv $db 'OpenView' 'InvokeMethod' @($sql)
+  [void](Inv $v 'Execute' 'InvokeMethod' $null)
+  while ($r = Inv $v 'Fetch' 'InvokeMethod' $null) {
+    $n = Inv $r 'FieldCount' 'GetProperty' $null
+    ,@(1..$n | ForEach-Object { (Inv $r 'StringData' 'GetProperty' @($_)) -replace '^[^|]*\|', '' })
   }
-  $rows
 }
-Write-Host "PS C:\work> Get-MsiProperties .\helloworld_majd_ayash.msi" -ForegroundColor Yellow
-Q "SELECT Property, Value FROM Property" | ForEach-Object { [pscustomobject]@{Property=$_[0]; Value=$_[1]} } |
-  Where-Object Property -in 'ProductName','ProductVersion','Manufacturer','ProductCode','UpgradeCode','ProductLanguage','ARPCONTACT','ARPCOMMENTS','ARPHELPLINK','ALLUSERS' |
-  Format-Table -AutoSize | Out-Host
-Write-Host "PS C:\work> Get-MsiTables Feature, Component, Directory, File" -ForegroundColor Yellow
-Q "SELECT Feature, Title FROM Feature" | ForEach-Object { "Feature   : {0}  ({1})" -f $_[0], $_[1] }
-Q "SELECT Component, Directory_ FROM Component" | ForEach-Object { "Component : {0,-20} -> {1}" -f $_[0], $_[1] }
-Q "SELECT Directory, DefaultDir FROM Directory" | ForEach-Object { "Directory : {0,-20} {1}" -f $_[0], $_[1] }
-Q "SELECT FileName, FileSize FROM File" | ForEach-Object { "File      : {0,-40} {1} bytes" -f $_[0], $_[1] }
-$s = $i.GetType().InvokeMember('SummaryInformation','GetProperty',$null,$i,@($msi,0))
-Write-Host "`nPS C:\work> Get-MsiSummaryInfo .\helloworld_majd_ayash.msi" -ForegroundColor Yellow
-@{2='Title';3='Subject';4='Author';6='Comments';7='Template'}.GetEnumerator() | Sort-Object Name | ForEach-Object {
-  "{0,-9}: {1}" -f $_.Value, $s.GetType().InvokeMember('Property','GetProperty',$null,$s,@($_.Name)) }
+function H($t) { Write-Host "PS C:\work> $t" -ForegroundColor Yellow }
+if ($Part -eq 'a') {
+  H "msiexec /i helloworld_majd_ayash.msi   # package properties (Property table)"
+  Q "SELECT Property, Value FROM Property" | ForEach-Object { [pscustomobject]@{Property=$_[0]; Value=$_[1]} } |
+    Where-Object Property -in 'ProductName','ProductVersion','Manufacturer','ProductCode','UpgradeCode','ProductLanguage','ARPCONTACT','ARPCOMMENTS','ARPHELPLINK','ALLUSERS' |
+    Format-Table -AutoSize | Out-Host
+  $s = Inv $i 'SummaryInformation' 'GetProperty' @($msi, 0)
+  H "Get-MsiSummaryInfo .\helloworld_majd_ayash.msi"
+  foreach ($k in 2,3,4,7) { "{0,-9}: {1}" -f @{2='Title';3='Subject';4='Author';7='Template'}[$k], (Inv $s 'Property' 'GetProperty' @($k)) }
+} else {
+  H "Get-MsiTables .\helloworld_majd_ayash.msi -Tables Feature, Component, Directory, File, Shortcut"
+  Q "SELECT Feature, Title FROM Feature"        | ForEach-Object { "Feature   : {0,-20} {1}" -f $_[0], $_[1] }
+  ""
+  Q "SELECT Component, Directory_ FROM Component" | ForEach-Object { "Component : {0,-20} -> {1}" -f $_[0], $_[1] }
+  ""
+  Q "SELECT Directory, DefaultDir FROM Directory" | ForEach-Object { "Directory : {0,-20} {1}" -f $_[0], $_[1] }
+  ""
+  Q "SELECT FileName, FileSize FROM File"       | ForEach-Object { "File      : {0,-20} {1} bytes" -f $_[0], $_[1] }
+  ""
+  Q "SELECT Name, Target FROM Shortcut"         | ForEach-Object { "Shortcut  : {0,-20} -> {1}" -f $_[0], $_[1] }
+}
 'done' | Set-Content $env:DONEFILE
 '@ | Set-Content "$work\metadata.ps1"
-$env:DONEFILE = "$out\meta.done"
-$p = Visible 'powershell.exe' '-NoExit -ExecutionPolicy Bypass -File metadata.ps1'
-WaitFor "$out\meta.done"; Start-Sleep 2
-Shot '3_msi_metadata'
-Stop-Process -Id $p.Id -Force
+foreach ($part in 'a', 'b') {
+    $env:DONEFILE = "$out\meta$part.done"
+    $p = Visible 'powershell.exe' "-NoLogo -NoExit -ExecutionPolicy Bypass -File metadata.ps1 -Part $part"
+    WaitFor $env:DONEFILE; Start-Sleep 2
+    Shot "3${part}_msi_metadata"
+    Stop-Process -Id $p.Id -Force
+}
 
 # ---------- 4. Install with msiexec /qb ----------
 @"
@@ -96,7 +107,7 @@ echo msiexec exit code: %errorlevel%
 "@ | Set-Content "$work\install.bat" -Encoding Ascii
 $p = Visible 'cmd.exe' '/k install.bat'
 # /qb+ shows a modal "completed" dialog at the end; wait for it, capture, then dismiss it
-$t = 0; while ($t -lt 60) {
+$t = 0; while ($t -lt 25) {
     Start-Sleep 1; $t++
     if (Test-Path "$out\install.log") {
         $log = Get-Content "$out\install.log" -Raw -ErrorAction SilentlyContinue
@@ -129,11 +140,15 @@ Shot '5_installed_and_run_helloworld'
 Stop-Process -Id $p.Id -Force
 
 # ---------- 6. Control Panel > Programs and Features ----------
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
 Start-Process control.exe 'appwiz.cpl'
 Start-Sleep 8
 $wsh.AppActivate('Programs and Features') | Out-Null; Start-Sleep 1
-$wsh.SendKeys('{TAB}'); Start-Sleep 1; $wsh.SendKeys('HelloWorld'); Start-Sleep 2
-Shot '6_control_panel_programs_and_features'
+$wsh.SendKeys('% '); Start-Sleep 1; $wsh.SendKeys('x'); Start-Sleep 2        # maximize
+Shot '6a_control_panel_programs_and_features'
+$wsh.SendKeys('^e'); Start-Sleep 1; $wsh.SendKeys('HelloWorld'); Start-Sleep 4  # filter list
+$wsh.SendKeys('{TAB}'); Start-Sleep 1; $wsh.SendKeys('{DOWN}'); Start-Sleep 2  # select the entry
+Shot '6b_control_panel_helloworld_selected'
 (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { try { $_.Quit() } catch {} }
 
 # ---------- 7. Launch from the Start Menu shortcut ----------
