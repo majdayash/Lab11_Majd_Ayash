@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <!-- .NET Framework 4.8 ships with Windows 10/11, so the exe needs no extra runtime -->
+    <TargetFramework>net48</TargetFramework>
+    <AssemblyName>helloworld</AssemblyName>
+    <RootNamespace>HelloWorld</RootNamespace>
+    <LangVersion>latest</LangVersion>
+    <Company>Majd Ayash</Company>
+    <Product>HelloWorld Majd Ayash</Product>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

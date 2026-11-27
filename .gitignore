@@ -2,3 +2,7 @@
 deb/src/myapp/
 deb/src/helloworld
 deb/src/*.deb
+msi/out/
+msi/src/bin/
+msi/src/obj/
+msi/src/out/

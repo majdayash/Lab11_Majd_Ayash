@@ -1,0 +1,26 @@
+HelloWorld (Majd Ayash) - Help / User Guide
+===========================================
+
+Description
+-----------
+helloworld.exe is a console program that prints:
+
+    Hello, World from Majd_Ayash!
+
+Running the program
+-------------------
+1. Start Menu > HelloWorld Majd Ayash > "HelloWorld Majd Ayash", or
+2. Open a new Command Prompt and type:  helloworld
+   (the installer adds the install folder to the system PATH), or
+3. Run "C:\Program Files\HelloWorld_Majd_Ayash\helloworld.exe".
+
+Installed files (C:\Program Files\HelloWorld_Majd_Ayash\)
+--------------------------------------------------------
+helloworld.exe   - the application
+README.md        - build and run instructions
+HelpGuide.txt    - this help document
+
+Uninstalling
+------------
+Control Panel > Programs and Features > "HelloWorld Majd Ayash" > Uninstall
+or:  msiexec /x helloworld_majd_ayash.msi
