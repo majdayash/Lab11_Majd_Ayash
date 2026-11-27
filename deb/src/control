@@ -1,0 +1,9 @@
+Package: helloworld-majd-ayash
+Version: 1.0
+Section: base
+Priority: optional
+Architecture: amd64
+Maintainer: Majd Ayash <mha126@mail.aub.edu>
+Description: A simple Hello World application
+ Prints "Hello, World from Majd_Ayash!" to the console.
+ Created for Software Tools Lab 11 (Configuration and Deployment Tools).

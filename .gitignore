@@ -1,0 +1,4 @@
+.DS_Store
+deb/src/myapp/
+deb/src/helloworld
+deb/src/*.deb

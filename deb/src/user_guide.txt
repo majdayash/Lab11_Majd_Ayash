@@ -1,0 +1,28 @@
+helloworld - User Guide
+=======================
+
+Author: Majd Ayash
+
+Description
+-----------
+helloworld is a command-line program that prints a greeting message.
+
+Usage
+-----
+After installing the package, open a terminal and type:
+
+    helloworld
+
+Expected output:
+
+    Hello, World from Majd_Ayash!
+
+Installed files
+---------------
+/usr/local/bin/helloworld                         - the program
+/usr/share/doc/myapp/README.md                    - build/run instructions
+/usr/share/doc/myapp/user_guide.txt               - this guide
+
+Removal
+-------
+    sudo dpkg -r helloworld-majd-ayash
