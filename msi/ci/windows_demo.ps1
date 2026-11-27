@@ -55,36 +55,37 @@ $ErrorActionPreference = 'Continue'
 $host.UI.RawUI.WindowTitle = 'MSI metadata - helloworld_majd_ayash.msi'
 $msi = (Resolve-Path .\helloworld_majd_ayash.msi).Path
 $i = New-Object -ComObject WindowsInstaller.Installer
-function Inv($o, $m, $kind, $a) { $o.GetType().InvokeMember($m, $kind, $null, $o, $a) }
 function Q($sql) {
-  $db = Inv $i 'OpenDatabase' 'InvokeMethod' @($msi, 0)
-  $v  = Inv $db 'OpenView' 'InvokeMethod' @($sql)
-  [void](Inv $v 'Execute' 'InvokeMethod' $null)
-  while ($r = Inv $v 'Fetch' 'InvokeMethod' $null) {
-    $n = Inv $r 'FieldCount' 'GetProperty' $null
-    ,@(1..$n | ForEach-Object { (Inv $r 'StringData' 'GetProperty' @($_)) -replace '^[^|]*\|', '' })
+  $db = $i.GetType().InvokeMember('OpenDatabase','InvokeMethod',$null,$i,@($msi,0))
+  $v  = $db.GetType().InvokeMember('OpenView','InvokeMethod',$null,$db,@($sql))
+  [void]$v.GetType().InvokeMember('Execute','InvokeMethod',$null,$v,$null)
+  $rows = @()
+  while ($r = $v.GetType().InvokeMember('Fetch','InvokeMethod',$null,$v,$null)) {
+    $n = $r.GetType().InvokeMember('FieldCount','GetProperty',$null,$r,$null)
+    $rows += ,@(1..$n | ForEach-Object { ($r.GetType().InvokeMember('StringData','GetProperty',$null,$r,@($_))) -replace '^[^|]*\|', '' })
   }
+  return ,$rows
 }
-function H($t) { Write-Host "PS C:\work> $t" -ForegroundColor Yellow }
+function Show-Cmd($t) { Write-Host "PS C:\work> $t" -ForegroundColor Yellow }
 if ($Part -eq 'a') {
-  H "msiexec /i helloworld_majd_ayash.msi   # package properties (Property table)"
-  Q "SELECT Property, Value FROM Property" | ForEach-Object { [pscustomobject]@{Property=$_[0]; Value=$_[1]} } |
+  Show-Cmd "msiexec /i helloworld_majd_ayash.msi   # package properties (Property table)"
+  (Q "SELECT Property, Value FROM Property") | ForEach-Object { [pscustomobject]@{Property=$_[0]; Value=$_[1]} } |
     Where-Object Property -in 'ProductName','ProductVersion','Manufacturer','ProductCode','UpgradeCode','ProductLanguage','ARPCONTACT','ARPCOMMENTS','ARPHELPLINK','ALLUSERS' |
     Format-Table -AutoSize | Out-Host
-  $s = Inv $i 'SummaryInformation' 'GetProperty' @($msi, 0)
-  H "Get-MsiSummaryInfo .\helloworld_majd_ayash.msi"
-  foreach ($k in 2,3,4,7) { "{0,-9}: {1}" -f @{2='Title';3='Subject';4='Author';7='Template'}[$k], (Inv $s 'Property' 'GetProperty' @($k)) }
+  $s = $i.GetType().InvokeMember('SummaryInformation','GetProperty',$null,$i,@($msi,0))
+  Show-Cmd "Get-MsiSummaryInfo .\helloworld_majd_ayash.msi"
+  foreach ($k in 2,3,4,7) { "{0,-9}: {1}" -f @{2='Title';3='Subject';4='Author';7='Template'}[$k], ($s.GetType().InvokeMember('Property','GetProperty',$null,$s,@($k))) }
 } else {
-  H "Get-MsiTables .\helloworld_majd_ayash.msi -Tables Feature, Component, Directory, File, Shortcut"
-  Q "SELECT Feature, Title FROM Feature"        | ForEach-Object { "Feature   : {0,-20} {1}" -f $_[0], $_[1] }
+  Show-Cmd "Get-MsiTables .\helloworld_majd_ayash.msi -Tables Feature, Component, Directory, File, Shortcut"
+  (Q "SELECT Feature, Title FROM Feature")        | ForEach-Object { "Feature   : {0,-20} {1}" -f $_[0], $_[1] }
   ""
-  Q "SELECT Component, Directory_ FROM Component" | ForEach-Object { "Component : {0,-20} -> {1}" -f $_[0], $_[1] }
+  (Q "SELECT Component, Directory_ FROM Component") | ForEach-Object { "Component : {0,-20} -> {1}" -f $_[0], $_[1] }
   ""
-  Q "SELECT Directory, DefaultDir FROM Directory" | ForEach-Object { "Directory : {0,-20} {1}" -f $_[0], $_[1] }
+  (Q "SELECT Directory, DefaultDir FROM Directory") | ForEach-Object { "Directory : {0,-20} {1}" -f $_[0], $_[1] }
   ""
-  Q "SELECT FileName, FileSize FROM File"       | ForEach-Object { "File      : {0,-20} {1} bytes" -f $_[0], $_[1] }
+  (Q "SELECT FileName, FileSize FROM File")       | ForEach-Object { "File      : {0,-20} {1} bytes" -f $_[0], $_[1] }
   ""
-  Q "SELECT Name, Target FROM Shortcut"         | ForEach-Object { "Shortcut  : {0,-20} -> {1}" -f $_[0], $_[1] }
+  (Q "SELECT Name, Target FROM Shortcut")         | ForEach-Object { "Shortcut  : {0,-20} -> {1}" -f $_[0], $_[1] }
 }
 'done' | Set-Content $env:DONEFILE
 '@ | Set-Content "$work\metadata.ps1"
@@ -146,8 +147,17 @@ Start-Sleep 8
 $wsh.AppActivate('Programs and Features') | Out-Null; Start-Sleep 1
 $wsh.SendKeys('% '); Start-Sleep 1; $wsh.SendKeys('x'); Start-Sleep 2        # maximize
 Shot '6a_control_panel_programs_and_features'
-$wsh.SendKeys('^e'); Start-Sleep 1; $wsh.SendKeys('HelloWorld'); Start-Sleep 4  # filter list
-$wsh.SendKeys('{TAB}'); Start-Sleep 1; $wsh.SendKeys('{DOWN}'); Start-Sleep 2  # select the entry
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [System.Windows.Automation.AutomationElement]
+$win = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
+        (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Programs and Features')))
+$item = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+        (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'HelloWorld Majd Ayash')))
+if ($item) {
+    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
+    $item.SetFocus()
+} else { Write-Host 'HelloWorld entry not found via UI Automation' }
+Start-Sleep 3
 Shot '6b_control_panel_helloworld_selected'
 (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { try { $_.Quit() } catch {} }
 
