@@ -68,15 +68,15 @@ function Q($sql) {
 }
 function Show-Cmd($t) { Write-Host "PS C:\work> $t" -ForegroundColor Yellow }
 if ($Part -eq 'a') {
-  Show-Cmd "msiexec /i helloworld_majd_ayash.msi   # package properties (Property table)"
+  Show-Cmd "# Property table of helloworld_majd_ayash.msi (queried with the WindowsInstaller.Installer COM API)"
   (Q "SELECT Property, Value FROM Property") | ForEach-Object { [pscustomobject]@{Property=$_[0]; Value=$_[1]} } |
     Where-Object Property -in 'ProductName','ProductVersion','Manufacturer','ProductCode','UpgradeCode','ProductLanguage','ARPCONTACT','ARPCOMMENTS','ARPHELPLINK','ALLUSERS' |
     Format-Table -AutoSize | Out-Host
   $s = $i.GetType().InvokeMember('SummaryInformation','GetProperty',$null,$i,@($msi,0))
-  Show-Cmd "Get-MsiSummaryInfo .\helloworld_majd_ayash.msi"
+  Show-Cmd "# Summary Information stream of helloworld_majd_ayash.msi"
   foreach ($k in 2,3,4,7) { "{0,-9}: {1}" -f @{2='Title';3='Subject';4='Author';7='Template'}[$k], ($s.GetType().InvokeMember('Property','GetProperty',$null,$s,@($k))) }
 } else {
-  Show-Cmd "Get-MsiTables .\helloworld_majd_ayash.msi -Tables Feature, Component, Directory, File, Shortcut"
+  Show-Cmd "# Feature / Component / Directory / File / Shortcut tables of helloworld_majd_ayash.msi"
   (Q "SELECT Feature, Title FROM Feature")        | ForEach-Object { "Feature   : {0,-20} {1}" -f $_[0], $_[1] }
   ""
   (Q "SELECT Component, Directory_ FROM Component") | ForEach-Object { "Component : {0,-20} -> {1}" -f $_[0], $_[1] }
