@@ -61,8 +61,8 @@ function Q($sql) {
   [void]$v.GetType().InvokeMember('Execute','InvokeMethod',$null,$v,$null)
   $rows = @()
   while ($r = $v.GetType().InvokeMember('Fetch','InvokeMethod',$null,$v,$null)) {
-    $n = $r.GetType().InvokeMember('FieldCount','GetProperty',$null,$r,$null)
-    $rows += ,@(1..$n | ForEach-Object { ($r.GetType().InvokeMember('StringData','GetProperty',$null,$r,@($_))) -replace '^[^|]*\|', '' })
+    $n = [int]$r.GetType().InvokeMember('FieldCount','GetProperty',$null,$r,$null)
+    $rows += ,@(foreach ($k in 1..$n) { ($r.GetType().InvokeMember('StringData','GetProperty',$null,$r,[object[]]@([int]$k))) -replace '^[^|]*\|', '' })
   }
   return ,$rows
 }
@@ -147,17 +147,17 @@ Start-Sleep 8
 $wsh.AppActivate('Programs and Features') | Out-Null; Start-Sleep 1
 $wsh.SendKeys('% '); Start-Sleep 1; $wsh.SendKeys('x'); Start-Sleep 2        # maximize
 Shot '6a_control_panel_programs_and_features'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$A = [System.Windows.Automation.AutomationElement]
-$win = $A::RootElement.FindFirst([System.Windows.Automation.TreeScope]::Children,
-        (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'Programs and Features')))
-$item = $win.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-        (New-Object System.Windows.Automation.PropertyCondition($A::NameProperty, 'HelloWorld Majd Ayash')))
-if ($item) {
-    $item.GetCurrentPattern([System.Windows.Automation.SelectionItemPattern]::Pattern).Select()
-    $item.SetFocus()
-} else { Write-Host 'HelloWorld entry not found via UI Automation' }
-Start-Sleep 3
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public static class Mouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint f, uint x, uint y, uint d, IntPtr e);
+  public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(2,0,0,0,IntPtr.Zero); mouse_event(4,0,0,0,IntPtr.Zero); }
+}
+"@
+[Mouse]::Click(900, 43); Start-Sleep 1                       # search box (window is maximized at 1024x768)
+$wsh.SendKeys('HelloWorld'); Start-Sleep 5                   # filter the program list
+[Mouse]::Click(300, 217); Start-Sleep 3                      # select the first (only) row
 Shot '6b_control_panel_helloworld_selected'
 (New-Object -ComObject Shell.Application).Windows() | ForEach-Object { try { $_.Quit() } catch {} }
 
